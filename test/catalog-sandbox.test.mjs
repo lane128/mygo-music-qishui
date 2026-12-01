@@ -137,3 +137,11 @@ test('catalogue request timeout aborts the actual fetch signal using a controlle
   assert.equal(signal.aborted, true)
   await s.api.signOut()
 })
+
+// Linux has no official signer: a setup response must explain the platform limit, not look like a broken package.
+test('Linux setup failures name the missing signing component', async () => {
+  const s = await sandbox([[{ ok: false, error: 'setup' }]], session, { platform: 'linux', arch: 'amd64' })
+  await assert.rejects(s.api.home(), error => error.code === 'setup' && error.message.includes('Linux 版暂不支持'))
+  assert.equal(s.timers.size, 0)
+  await s.api.signOut()
+})

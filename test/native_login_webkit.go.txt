@@ -1,6 +1,6 @@
 //go:build loginqa
 
-// Copy into native/login/qa_webkit.go for the opt-in macOS WebKit regression.
+// Copy into native/login/qa_webkit.go for the opt-in WebKit/WebKitGTK regression.
 package main
 
 import (

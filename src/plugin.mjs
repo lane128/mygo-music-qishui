@@ -80,7 +80,9 @@ function startHelper() {
       }
       if (!frame.ok) {
         const messages = {
-          setup: "插件组件无法启动，请重新安装完整的插件 ZIP。",
+          setup: host.platform === "linux"
+            ? "Linux 版暂不支持需要汽水签名组件的功能（曲库、播放等），请使用 macOS 或 Windows 版。"
+            : "插件组件无法启动，请重新安装完整的插件 ZIP。",
           signature: "汽水签名未生成，请检查插件组件版本。",
           rateLimit: "汽水请求过于频繁，请稍后重试。",
           verify: "汽水要求额外验证，请先在官方 App 完成验证后重试。",
@@ -136,6 +138,9 @@ function authError(kind) {
     session: "未取得有效的汽水登录态，请重新登录。",
     network: "无法连接汽水音乐，请检查网络后重试。",
     response: "汽水接口返回异常，请稍后重试。",
+    setup: host.platform === "linux"
+      ? "Linux 版暂不支持需要汽水签名组件的功能（曲库、播放等），请使用 macOS 或 Windows 版。"
+      : "插件组件无法启动，请重新安装完整的插件 ZIP。",
   };
   const error = fail(kind === "session" ? "signIn" : "", t(messages[kind] || messages.response));
   error.kind = kind;
@@ -499,7 +504,7 @@ export async function signIn() {
     authCurrent(ctx);
     try { await authQRCode(ctx); }
     catch (error) {
-      if (error.kind !== "verify" || !["darwin", "windows"].includes(host.platform) || !["amd64", "arm64"].includes(host.arch)) throw error;
+      if (error.kind !== "verify" || !["darwin", "windows", "linux"].includes(host.platform) || !["amd64", "arm64"].includes(host.arch)) throw error;
       await authBrowser(ctx);
     }
     const account = await authAccount(ctx, ctx.identity);

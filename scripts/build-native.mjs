@@ -22,10 +22,13 @@ export async function buildNative(destination, { target: name, zig = process.env
   const extension = target.windows ? '.exe' : ''
   const workerName = `qishui-helper-${target.platform}-${target.arch}${extension}`
   const worker = path.join(bin, workerName), signer = path.join(native, 'qishui-sign' + extension)
-  // The QR verification window runs on WebKit and WebView2, not Linux.
+  // The verification window runs on WebKit, WebView2 and WebKitGTK.
   const loginName = `qishui-helper-login-${target.platform}-${target.arch}${extension}`
-  const login = ['darwin', 'windows'].includes(target.platform) ? path.join(bin, loginName) : null
-  for (const output of [worker, signer, ...(login ? [login] : [])]) {
+  const login = ['darwin', 'windows', 'linux'].includes(target.platform) ? path.join(bin, loginName) : null
+  // The official 3.7.0 signing SDK has no Linux build. The Linux worker runs,
+  // but signed catalogue and playback requests report setup until one exists.
+  const signed = !target.linux
+  for (const output of [worker, ...(signed ? [signer] : []), ...(login ? [login] : [])]) {
     try { await access(output) } catch (error) { if (error.code === 'ENOENT') continue; throw error }
     throw new Error('Refusing to replace an existing native executable')
   }
@@ -35,7 +38,7 @@ export async function buildNative(destination, { target: name, zig = process.env
     goCommand(path.join(project, 'native/login'), target, ['build', '-trimpath', '-buildvcs=false', '-ldflags=-s -w', '-o', login, '.']);
   }
   const signerArch = target.windows ? 'amd64' : target.arch
-  await buildSigner({ platform: target.platform, arch: signerArch, output: signer, ...(zig ? { zig } : {}) })
+  if (signed) await buildSigner({ platform: target.platform, arch: signerArch, output: signer, ...(zig ? { zig } : {}) })
   // Go's Intel Mach-O linker does not supply the arm64 linker's ad hoc signature.
   if (target.platform === 'darwin' && target.arch === 'amd64') {
     for (const output of [worker, login]) {
@@ -43,16 +46,21 @@ export async function buildNative(destination, { target: name, zig = process.env
       if (result.error || result.status !== 0) throw new Error('Intel native helper signing failed')
     }
   }
-  if (!target.windows) for (const output of [worker, signer, ...(login ? [login] : [])]) {
+  if (target.platform === 'darwin') for (const output of [worker, signer, ...(login ? [login] : [])]) {
     const result = spawnSync('/usr/bin/codesign', ['--verify', '--strict', output], { encoding: 'utf8' })
     if (result.error || result.status !== 0) throw new Error('Native executable signature verification failed')
   }
-  const images = { [workerName]: await readFile(worker), ['qishui-sign' + extension]: await readFile(signer) }
+  const images = { [workerName]: await readFile(worker), ...(signed ? { ['qishui-sign' + extension]: await readFile(signer) } : {}) }
   if (login) images[path.basename(login)] = await readFile(login)
   if (target.windows) for (const [name, bytes] of Object.entries(images)) checkWindowsPE(bytes, name, name === workerName || name === loginName ? target.arch : signerArch)
   const metadata = Object.fromEntries(Object.entries(images).map(([name, bytes]) => [name, sha256(bytes)]))
-  await writeFile(path.join(native, 'NATIVE-BUILD.json'), JSON.stringify({ platform: target.platform, arch: target.arch, signerArch, runtime: 'native; no Node executable', ...(target.windows && target.arch === 'arm64' ? { minimumWindows: '11', emulation: 'x64 signing subprocess' } : {}), images: metadata }, null, 2) + '\n', { flag: 'wx' })
-  return { target, worker, signer, images: metadata }
+  await writeFile(path.join(native, 'NATIVE-BUILD.json'), JSON.stringify({
+    platform: target.platform, arch: target.arch, ...(signed ? { signerArch } : { signing: 'unavailable: no official Linux bdms.node' }),
+    runtime: 'native; no Node executable',
+    ...(target.windows && target.arch === 'arm64' ? { minimumWindows: '11', emulation: 'x64 signing subprocess' } : {}),
+    images: metadata,
+  }, null, 2) + '\n', { flag: 'wx' })
+  return { target, worker, signer: signed ? signer : null, images: metadata }
 }
 const entry = process.argv[1] && path.resolve(process.argv[1])
 if (entry && import.meta.url === pathToFileURL(entry).href) {

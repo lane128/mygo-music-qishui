@@ -1,5 +1,16 @@
 # 验证记录
 
+## Linux 扫码与 2046 验证窗口（未发布，2026-12-02）
+
+- 原因：插件登录收到 2046 时只允许 macOS / Windows 进入额外验证窗口，Linux 直接抛错；构建和包内也没有 Linux 验证程序。因此 Fedora 上表现为验证窗口不出现、登录流程停住，与用户使用的浏览器无关，登录由插件和 MyGo Music 完成。
+- 变更：Linux 进入 2046 验证分支；`native/login` 增加 Linux WebKitGTK 4.1 验证窗口构建；Linux 运行包不包含官方签名器，`NATIVE-BUILD.json` 记录 `signing: unavailable`，签名类请求由 worker 返回 `setup`，插件显示 Linux 限制说明。`package` / `release` 增加 linux-amd64 / linux-arm64。
+- 验证环境：Fedora 45 aarch64、Wayland、WebKitGTK 4.1、MyGo Music 0.1.26。`npm test` 354 项，338 通过、16 项可选跳过、0 失败；Go worker / login 单元测试通过。最终 linux-arm64 验证包内的 worker 测试设置 `QISHUI_NATIVE_ROOT` 后 121 项通过、7 项平台跳过、0 失败。
+- WebKit QA 加载官方验证脚本，UTF-8、同源与 `ucWebSecondVerify` 可用（`qa-webkit.json`）；2046 模拟加载官方脚本并保持 pending（`simulate-2046.json`）；最终 linux-arm64 包内 helper 启动 WebKitGTK，关闭后返回有界 `closed`（`helper-close-frame.json`）；worker 对签名请求返回 `{"ok":false,"error":"setup"}`（`worker-sign-response.json`）。单独测试插件（`qishui-linux-qa`，全新存储）由 MyGo Music 0.1.26 加载并显示登录提示，未触碰已安装的 `qishui-app-login` 及其登录态。
+- 独立审查补齐 Linux 宿主发布资产清单、宿主 2046 登录测试、linux/amd64 与 helper 启动失败及签名组件缺失提示的回归，并在 `release.mjs` 为 auth 变更加入 Linux 实机待验收项。
+- 打包后补充验收（2026-12-02 01:52）：在 Fedora 45 arm64 / MyGo Music 0.1.26 的实际界面用汽水 App 扫码登录独立测试插件，账号与已安装插件一致，重启 MyGo Music 后登录态恢复；登录后签名功能按预期提示 Linux 限制。本次登录未触发 2046，真实 2046 挑战仍取决于汽水风控，后续命中时再验收。该条是 ZIP 构建后的实机验收，不回写包内文档。
+- 未完成：真实 2046 挑战未命中，Linux 验证窗口的真实扫码验证仍待命中风控时执行。Linux 无官方签名组件，曲库 / 搜索 / 播放不可用；原生签名和解码隔离测试在 Linux 跳过，linux-amd64 包只完成交叉构建与静态检查，未执行。宿主 overlay 的 Linux 发布资产与 2046 登录检查已更新，但本机无宿主源码，未执行。当前在 `feat/linux-support` 分支交付，不合并 `main`，未发布。
+- 证据：`dist/linux-support-20261202/`。回滚：删除测试插件目录，或把 MyGo Music 的 source 切回 `qishui-app-login`；源码回滚本分支改动。
+
 ## 听歌模式图标适配（1.0.17，2026-11-28）
 
 - 官方部分场景图标按原图比例返回，例如「打扫」的 320 请求实际是 318×320；worker 原先只接受正方形，转换失败后卡片只剩默认底色。现接受近似正方形（边长差不超过长边的 1/8），居中绘制到中性底图上，明显非正方形的截图或封面仍拒绝。

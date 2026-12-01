@@ -26,7 +26,10 @@ test('Windows package validation accepts supported hosts and enforces each PE ar
   assert.equal(packageTarget('windows-amd64').arch, 'amd64')
   assert.equal(packageTarget('win32-x64').platform, 'windows')
   for (const target of ['windows-arm64', 'win32-arm64']) assert.deepEqual(packageTarget(target), { platform: 'windows', arch: 'arm64', windows: true })
-  for (const target of ['windows-386', 'win32-ia32', 'linux-amd64', 'linux-arm64']) assert.throws(() => packageTarget(target))
+  for (const target of ['windows-386', 'win32-ia32']) assert.throws(() => packageTarget(target))
+  for (const [target, arch] of [['linux-amd64', 'amd64'], ['linux-x64', 'amd64'], ['linux-arm64', 'arm64'], ['linux-aarch64', 'arm64']]) {
+    assert.deepEqual(packageTarget(target), { platform: 'linux', arch, windows: false, linux: true })
+  }
   const pe = Buffer.alloc(256)
   pe.write('MZ'); pe.writeUInt32LE(128, 0x3c); pe.write('PE\0\0', 128); pe.writeUInt16LE(0x8664, 132); pe.writeUInt16LE(0x20b, 152)
   assert.doesNotThrow(() => checkWindowsPE(pe, 'fixture.exe'))

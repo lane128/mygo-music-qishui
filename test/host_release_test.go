@@ -14,10 +14,16 @@ import (
 )
 
 func qishuiReleaseNativeFiles() []string {
-	if runtime.GOOS == "windows" {
+	switch runtime.GOOS {
+	case "windows":
 		return []string{"runtime/native/metasecml.dll", "runtime/native/windows-runner.exe", "runtime/native/GO-LICENSE", "runtime/native/X-SYS-LICENSE"}
+	case "linux":
+		// Linux has no official signing component: the login helper and worker are
+		// the only native programs, and signed requests report setup.
+		return []string{"bin/qishui-helper-login-linux-" + runtime.GOARCH, "native/login/main.go", "runtime/native/GO-LICENSE"}
+	default:
+		return []string{"bin/qishui-helper-login-darwin-" + runtime.GOARCH, "native/login/main.go", "runtime/native/libMetaSecML.dylib", "runtime/native/GO-LICENSE"}
 	}
-	return []string{"bin/qishui-helper-login-darwin-" + runtime.GOARCH, "native/login/main.go", "runtime/native/libMetaSecML.dylib", "runtime/native/GO-LICENSE"}
 }
 
 // Exercise the release's actual runtime requirements before publishing anything.
@@ -89,7 +95,10 @@ func TestQishuiPublishedRelease(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		signer += ".exe"
 	}
-	files := append([]string{worker, signer, "native/signer/include/NODE-LICENSE", "runtime/native/bdms.node", "LICENSE", "NOTICE.md", "src/plugin.mjs", "native/worker/go.mod"}, native...)
+	files := append([]string{worker, "LICENSE", "NOTICE.md", "src/plugin.mjs", "native/worker/go.mod"}, native...)
+	if runtime.GOOS != "linux" {
+		files = append(files, signer, "native/signer/include/NODE-LICENSE", "runtime/native/bdms.node")
+	}
 	for _, name := range files {
 		info, err := os.Stat(filepath.Join(installed, name))
 		if err != nil || info.Size() == 0 {

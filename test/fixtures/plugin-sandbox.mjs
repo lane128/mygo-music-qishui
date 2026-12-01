@@ -15,7 +15,7 @@ export const confirmedReply = () => json({ error_code: 0, data: { status: 'confi
 export const profileReply = (id = profile.id) => json({ my_info: { id, nickname: profile.name } })
 
 // Execute the real standalone plugin; only the remote service and music worker are replaced.
-export async function sandbox(queues = [], saved, { replies = [], request, commerce = () => json({}), sign = false, allowSpawn = true, login, loginKill, clock, timer, crypto, platform = 'darwin', arch = 'arm64', dir = '/plugin fixture #1', waitForClose = async () => 0 } = {}) {
+export async function sandbox(queues = [], saved, { replies = [], request, commerce = () => json({}), sign = false, allowSpawn = true, login, loginKill, loginSpawnError, clock, timer, crypto, platform = 'darwin', arch = 'arm64', dir = '/plugin fixture #1', waitForClose = async () => 0 } = {}) {
   const state = new Map(saved ? [['session', saved]] : [])
   const prompts = [], calls = [], authCalls = [], loginCalls = [], pendingTimers = new Set()
   let loginKilled = 0
@@ -44,7 +44,8 @@ export async function sandbox(queues = [], saved, { replies = [], request, comme
       storage: { get: key => state.get(key), set: (key, value) => state.set(key, value), remove: key => state.delete(key) },
       spawn: (command, args) => {
         if (command === `bin/qishui-helper-login-${platform}-${arch}${platform === 'windows' ? '.exe' : ''}`) {
-          assert.ok(['darwin', 'windows'].includes(platform)); assert.ok(['amd64', 'arm64'].includes(arch)); assert.ok(login)
+          if (loginSpawnError) throw loginSpawnError
+          assert.ok(['darwin', 'windows', 'linux'].includes(platform)); assert.ok(['amd64', 'arm64'].includes(arch)); assert.ok(login)
           assert.deepEqual(Array.from(args), [])
           return {
             write: raw => loginCalls.push(JSON.parse(raw)),

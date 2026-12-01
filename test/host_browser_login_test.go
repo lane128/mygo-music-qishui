@@ -41,9 +41,12 @@ func TestQishuiBrowserLogin(t *testing.T) {
 				t.Fatal(e)
 			}
 			// The real host starts a child process and consumes its JSON line.
-			script := "#!/bin/sh\nread request\n/usr/bin/printf '%s\\n' '" + tc.frame + "'\n"
-			if e := os.WriteFile(filepath.Join(dir, "bin/qishui-helper-login-darwin-"+runtime.GOARCH), []byte(script), 0700); e != nil {
-				t.Fatal(e)
+			// Windows has no shell-script fixture; it keeps the unsupported path.
+			if runtime.GOOS != "windows" {
+				script := "#!/bin/sh\nread request\n/usr/bin/printf '%s\\n' '" + tc.frame + "'\n"
+				if e := os.WriteFile(filepath.Join(dir, "bin/qishui-helper-login-"+runtime.GOOS+"-"+runtime.GOARCH), []byte(script), 0700); e != nil {
+					t.Fatal(e)
+				}
 			}
 			p, e := Load(dir, t.TempDir())
 			if e != nil {
@@ -54,7 +57,7 @@ func TestQishuiBrowserLogin(t *testing.T) {
 				t.Fatal(e)
 			}
 			account, e := p.SignIn()
-			if runtime.GOOS != "darwin" {
+			if runtime.GOOS != "darwin" && runtime.GOOS != "linux" {
 				if e == nil || !strings.Contains(e.Error(), "额外验证") {
 					t.Fatalf("unsupported platform lost its verification error: %v", e)
 				}

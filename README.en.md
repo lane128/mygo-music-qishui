@@ -4,11 +4,11 @@
 
 [![Release](https://img.shields.io/github/v/release/lane128/mygo-music-qishui?label=release)](https://github.com/lane128/mygo-music-qishui/releases/latest)
 [![License](https://img.shields.io/github/license/lane128/mygo-music-qishui)](LICENSE)
-![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-4b5563)
+![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-4b5563)
 
 Use Soda Music (汽水音乐 / Qishui) in [MyGo Music](https://github.com/egoist/mygo-music) to search and play songs, explore recommendations, browse artists and albums, and manage your music library.
 
-Sign in by scanning a QR code with the Soda Music app. Packages are available for macOS and Windows.
+Sign in by scanning a QR code with the Soda Music app. Packages are available for macOS, Windows and Linux. On Linux, QR sign-in and the extra verification window are available; catalogue and playback still need the official Linux signing component, which Soda Music does not provide yet.
 
 [Download](https://github.com/lane128/mygo-music-qishui/releases/latest) · [Release Notes](https://github.com/lane128/mygo-music-qishui/releases) · [Report an Issue](https://github.com/lane128/mygo-music-qishui/issues)
 
@@ -90,12 +90,16 @@ Download the appropriate package from the [latest release](https://github.com/la
 | Intel Mac | `plugin-darwin-amd64.zip` | macOS 13+ |
 | Intel / AMD Windows PC | `plugin-windows-amd64.zip` | Windows 10 / 11 x64 |
 | ARM Windows PC | `plugin-windows-arm64.zip` | Windows 11 ARM64 with x64 emulation |
+| Intel / AMD Linux PC | `plugin-linux-amd64.zip` | glibc-based Linux with WebKitGTK 4.1; QR sign-in and verification window only |
+| ARM Linux PC | `plugin-linux-arm64.zip` | glibc-based Linux ARM64 with WebKitGTK 4.1; QR sign-in and verification window only |
 
 ## Sign-in and usage
 
 After installation, select **Sign In**, scan the QR code with the Soda Music app, and confirm on your phone. The session is saved in MyGo Music's plugin storage. Scan again when it expires.
 
-If the QR sign-in asks for extra verification (2046), macOS and Windows open a separate temporary verification window. Scan again there and complete the official check. The window loads the official component as a UTF-8 document and saves the new session only after the account API confirms it; closing the window or failing verification keeps the current account. The window uses the system WebKit on macOS and WebView2 on Windows, which is already present because MyGo Music's own interface runs on it. Its source is in `native/login`.
+If the QR sign-in asks for extra verification (2046), macOS, Windows and Linux open a separate temporary verification window. Scan again there and complete the official check. The window loads the official component as a UTF-8 document and saves the new session only after the account API confirms it; closing the window or failing verification keeps the current account. The window uses the system WebKit on macOS, WebView2 on Windows, and WebKitGTK 4.1 on Linux; no extra Node or browser is needed. Its source is in `native/login`.
+
+> **Linux limitation**: the official Soda Music request-signing component ships only for macOS and Windows. The Linux build supports scanning the QR code and the 2046 verification window, but catalogue, search and playback that need signatures stay unavailable until an official Linux component exists. Use the macOS or Windows build to sign in and play. Real-account QR scanning and 2046 completion on Linux still need real-device acceptance; current checks cover the build, verification window and packaged programs.
 
 - Discover music through **Home**, **Recommendations**, and **Listening Modes**, or search directly for songs, artists, albums, and playlists.
 - In **Listening Modes**, white icons with transparent backgrounds are cached locally for legibility in light and dark themes. Photos stay unchanged, and modes without artwork keep the default radio icon.

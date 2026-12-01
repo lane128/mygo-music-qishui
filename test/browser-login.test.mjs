@@ -99,3 +99,22 @@ test('Windows verification opens its own helper and persists the verified accoun
   assert.equal(s.loginKilled(), 1)
   assert.equal(s.timers.size, 0)
 })
+
+test('Linux verification opens its WebKitGTK helper and persists the verified account', async t => {
+  for (const arch of ['amd64', 'arm64']) await t.test(arch, async () => {
+    const s = await sandbox([], session, options({ platform: 'linux', arch }))
+    assert.equal((await s.api.signIn()).id, profile.id)
+    assert.equal(s.loginCalls.length, 1)
+    assert.equal(s.loginCalls[0].device.did, s.state.get('session').deviceID)
+    assert.equal(s.state.get('session').cookies[0].value, 'fresh-browser-session')
+    assert.equal(s.loginKilled(), 1)
+    assert.equal(s.timers.size, 0)
+  })
+})
+
+test('Linux without a runnable helper keeps the verification error', async () => {
+  const s = await sandbox([], session, options({ platform: 'linux', arch: 'amd64', loginSpawnError: new Error('spawn denied') }))
+  await assert.rejects(s.api.signIn(), e => e.kind === 'verify' && e.message.includes('完整插件包'))
+  assert.equal(s.state.get('session'), session)
+  assert.equal(s.timers.size, 0)
+})

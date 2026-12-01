@@ -102,5 +102,7 @@ export function packageTarget(value = `${process.platform}-${process.arch}`) {
   if (value === 'darwin-amd64' || value === 'darwin-x64') return { platform: 'darwin', arch: 'amd64', windows: false }
   if (value === 'windows-amd64' || value === 'win32-x64') return { platform: 'windows', arch: 'amd64', windows: true }
   if (value === 'windows-arm64' || value === 'win32-arm64') return { platform: 'windows', arch: 'arm64', windows: true }
-  throw new Error('Supported package targets: darwin-arm64, darwin-amd64, windows-amd64, windows-arm64. Windows ARM64 requires Windows 11 x64 emulation; Linux needs a supported signing backend. No x32/386 host is listed by MyGO.')
+  if (value === 'linux-amd64' || value === 'linux-x64') return { platform: 'linux', arch: 'amd64', windows: false, linux: true }
+  if (value === 'linux-arm64' || value === 'linux-aarch64') return { platform: 'linux', arch: 'arm64', windows: false, linux: true }
+  throw new Error('Supported package targets: darwin-arm64, darwin-amd64, windows-amd64, windows-arm64, linux-amd64, linux-arm64. Linux has no official signing component yet, so catalogue and playback stay unavailable there; Windows ARM64 requires Windows 11 x64 emulation. No x32/386 host is listed by MyGO.')
 }

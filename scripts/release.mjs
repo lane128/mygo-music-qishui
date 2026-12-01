@@ -49,6 +49,8 @@ export const PLATFORM_TARGETS = [
   { name: 'windows-amd64', platform: 'windows', arch: 'amd64', target: 'windows-amd64', windows: true },
   { name: 'darwin-amd64', platform: 'darwin', arch: 'amd64', target: 'darwin-amd64', windows: false },
   { name: 'windows-arm64', platform: 'windows', arch: 'arm64', target: 'windows-arm64', windows: true },
+  { name: 'linux-amd64', platform: 'linux', arch: 'amd64', target: 'linux-amd64', windows: false, linux: true },
+  { name: 'linux-arm64', platform: 'linux', arch: 'arm64', target: 'linux-arm64', windows: false, linux: true },
 ]
 
 const SOURCE_EXCLUSIONS = /^(?:dist|node_modules|\.git|\.claude)(?:\/|$)/
@@ -677,6 +679,11 @@ async function verifyPackageContents({ root, dir, validation, version, layout, a
     for (const name of Object.keys(assets.darwin || {})) required.push('runtime/native/' + name)
     required.push(`bin/qishui-helper-login-darwin-${arch}`, 'native/login/main.go', 'native/login/page/browser-verification.js', `bin/qishui-helper-darwin-${arch}`, 'runtime/native/qishui-sign', 'runtime/native/NATIVE-BUILD.json', 'runtime/native/GO-LICENSE')
     if (arch === 'amd64') required.push('runtime/native/SOURCES.json')
+  } else if (platform === 'linux') {
+    required.push(
+      `bin/qishui-helper-login-linux-${arch}`, 'native/login/main.go', 'native/login/page/browser-verification.js',
+      `bin/qishui-helper-linux-${arch}`, 'runtime/native/NATIVE-BUILD.json', 'runtime/native/GO-LICENSE',
+    )
   } else {
     for (const name of Object.keys(assets.windows || {})) required.push('runtime/native/' + name)
     required.push(
@@ -689,7 +696,7 @@ async function verifyPackageContents({ root, dir, validation, version, layout, a
   }
   if (validation) {
     required.push('scripts/verify-windows.mjs', 'scripts/verify-windows.cmd')
-    if (platform === 'darwin') required.push('test/native-worker.test')
+    if (platform === 'darwin' || platform === 'linux') required.push('test/native-worker.test')
     if (platform === 'windows') required.push('test/native-worker.test.exe', 'test/windows-runner.test.exe')
   }
   const present = new Set(files)
@@ -1026,6 +1033,10 @@ export function pendingManualChecks(scopes) {
     pending.push({
       scope: 'account', status: 'pending', requiredForRelease: true,
       reason: 'real VIP/SVIP account display and session recovery remain a manual acceptance step; no live account was used',
+    })
+    pending.push({
+      scope: 'linux', status: 'pending', requiredForRelease: true,
+      reason: 'Linux QR sign-in and 2046 completion need a Linux device; package/build checks do not execute the WebKitGTK window',
     })
   }
   return pending

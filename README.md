@@ -4,11 +4,11 @@
 
 [![Release](https://img.shields.io/github/v/release/lane128/mygo-music-qishui?label=release)](https://github.com/lane128/mygo-music-qishui/releases/latest)
 [![License](https://img.shields.io/github/license/lane128/mygo-music-qishui)](LICENSE)
-![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-4b5563)
+![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-4b5563)
 
 在 [MyGo Music](https://github.com/egoist/mygo-music) 中使用汽水音乐，搜索和播放歌曲，浏览推荐、歌手与专辑，管理自己的音乐库。
 
-使用汽水音乐 App 扫码登录，提供 macOS 与 Windows 安装包。
+使用汽水音乐 App 扫码登录，提供 macOS、Windows 与 Linux 安装包。Linux 版支持扫码登录与额外安全验证窗口；曲库和播放仍依赖官方尚未提供的 Linux 签名组件。
 
 [下载安装](https://github.com/lane128/mygo-music-qishui/releases/latest) · [版本更新](https://github.com/lane128/mygo-music-qishui/releases) · [问题反馈](https://github.com/lane128/mygo-music-qishui/issues)
 
@@ -90,12 +90,16 @@ GitHub 会去掉自定义协议（`mygo-music://`）的链接，所以上面以�
 | Intel Mac | `plugin-darwin-amd64.zip` | macOS 13+ |
 | Intel / AMD Windows 电脑 | `plugin-windows-amd64.zip` | Windows 10 / 11 x64 |
 | ARM Windows 电脑 | `plugin-windows-arm64.zip` | Windows 11 ARM64，支持 x64 转译 |
+| Intel / AMD Linux 电脑 | `plugin-linux-amd64.zip` | glibc Linux，WebKitGTK 4.1；扫码登录与验证窗口，曲库 / 播放暂不可用 |
+| ARM Linux 电脑 | `plugin-linux-arm64.zip` | glibc Linux ARM64，WebKitGTK 4.1；扫码登录与验证窗口，曲库 / 播放暂不可用 |
 
 ## 登录与使用
 
-扫码遇到额外验证（2046）时，macOS 与 Windows 都会打开独立的临时验证窗口。请在新窗口重新扫码，并手动完成官方安全验证。验证窗口使用 UTF-8 文档加载官方组件；账号接口确认新会话有效后才保存登录态，关闭窗口或验证失败会保留原账号。
+扫码遇到额外验证（2046）时，macOS、Windows 与 Linux 都会打开独立的临时验证窗口。请在新窗口重新扫码，并手动完成官方安全验证。验证窗口使用 UTF-8 文档加载官方组件；账号接口确认新会话有效后才保存登录态，关闭窗口或验证失败会保留原账号。
 
-验证窗口源码在 `native/login`，macOS 使用系统 WebKit，Windows 使用 WebView2（MyGo Music 界面本身运行在 WebView2 上，无需另装），均无需另装 Node 或浏览器。构建会将对应架构的验证程序一并打包。
+验证窗口源码在 `native/login`，macOS 使用系统 WebKit，Windows 使用 WebView2（MyGo Music 界面本身运行在 WebView2 上，无需另装），Linux 使用系统 WebKitGTK 4.1，均无需另装 Node 或浏览器。构建会将对应架构的验证程序一并打包。
+
+> **Linux 限制**：汽水官方的请求签名组件目前只有 macOS 与 Windows 版本。Linux 版支持扫码登录与 2046 额外验证窗口，但曲库、搜索、播放等需要签名的功能暂不可用；请先在 macOS 或 Windows 版完成登录与播放。Linux 的真实账号扫码与 2046 完成仍需实机验收，当前验证覆盖构建、验证窗口和包内程序。
 
 安装后点击「登录」，使用汽水音乐 App 扫码，并在手机上确认。登录态由 MyGo Music 插件存储保存，失效后重新扫码即可。
 

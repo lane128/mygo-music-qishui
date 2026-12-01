@@ -10,14 +10,14 @@ import { buildNative, goCommand } from './build-native.mjs'
 await import('./build.mjs')
 const root = fileURLToPath(new URL('..', import.meta.url))
 const args = process.argv.slice(2)
-if (args.length && (args.length !== 2 || args[0] !== '--target')) throw new Error('Usage: npm run package -- [--target darwin-arm64|darwin-amd64|windows-amd64|windows-arm64]')
+if (args.length && (args.length !== 2 || args[0] !== '--target')) throw new Error('Usage: npm run package -- [--target darwin-arm64|darwin-amd64|windows-amd64|windows-arm64|linux-amd64|linux-arm64]')
 const target = packageTarget(args[1])
-if (!target.windows && (process.platform !== 'darwin' || process.arch !== 'arm64')) throw new Error('The macOS native package must be built on macOS arm64')
-const macAssets = target.windows ? null : darwinAssets(target.arch)
+if (target.platform === 'darwin' && (process.platform !== 'darwin' || process.arch !== 'arm64')) throw new Error('The macOS native package must be built on macOS arm64')
+const macAssets = target.platform === 'darwin' ? darwinAssets(target.arch) : null
 const inputs = target.windows ? process.env.QISHUI_WINDOWS_ASSETS :
-  (target.arch === 'amd64' ? process.env.QISHUI_DARWIN_AMD64_NATIVE_DIR : undefined) || process.env.QISHUI_NATIVE_DIR
-if (!inputs || !path.isAbsolute(inputs)) throw new Error(target.windows ? 'Build requires QISHUI_WINDOWS_ASSETS; prepare verified native/audio assets first.' : 'Build requires QISHUI_NATIVE_DIR with the verified official 3.7.0 native pair.')
-const expected = target.windows ? WINDOWS_FILES : macAssets.files
+  target.platform === 'darwin' ? ((target.arch === 'amd64' ? process.env.QISHUI_DARWIN_AMD64_NATIVE_DIR : undefined) || process.env.QISHUI_NATIVE_DIR) : null
+if (target.platform !== 'linux' && (!inputs || !path.isAbsolute(inputs))) throw new Error(target.windows ? 'Build requires QISHUI_WINDOWS_ASSETS; prepare verified native/audio assets first.' : 'Build requires QISHUI_NATIVE_DIR with the verified official 3.7.0 native pair.')
+const expected = target.windows ? WINDOWS_FILES : target.platform === 'darwin' ? macAssets.files : {}
 for (const [name, hash] of Object.entries(expected)) {
   const bytes = await readFile(path.join(inputs, name))
   checkDigest(bytes, hash, name)
@@ -48,7 +48,7 @@ try {
     checkWindowsPE(bytes, 'windows-runner.exe', target.arch)
     await writeFile(path.join(native, 'BUILD.json'), JSON.stringify({ ...generated.images, 'windows-runner.exe': sha256(bytes) }, null, 2) + '\n')
     await cp(path.join(goCommand(runnerModule, target, ['list', '-m', '-f', '{{.Dir}}', 'golang.org/x/sys']), 'LICENSE'), path.join(native, 'X-SYS-LICENSE'))
-  } else {
+  } else if (target.platform === 'darwin') {
     for (const name of Object.keys(macAssets.files)) await cp(path.join(inputs, name), path.join(native, name))
     if (target.arch === 'amd64') await writeFile(path.join(native, 'SOURCES.json'), JSON.stringify([DARWIN_AMD64_DOWNLOAD], null, 2) + '\n')
   }
