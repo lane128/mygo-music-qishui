@@ -29,13 +29,14 @@ export const HOST_TEST_FIXTURES = [
 export const HOST_TEST_NAMES = [
   'TestQishuiBrowserLogin',
   'TestQishuiPluginRuntime',
+  'TestQishuiPluginPreviewReason',
   'TestQishuiPluginNetworkOnlyLogin',
   'TestQishuiPluginZipInstall',
   'TestQishuiWindowsPackageInstall',
   'TestQishuiDarwinAMD64PackageInstall',
   'TestQishuiReleaseRuntimeLayout',
 ]
-export const HOST_TEST_PATTERN = '^TestQishui(BrowserLogin|Plugin(Runtime|NetworkOnlyLogin|ZipInstall)|WindowsPackageInstall|DarwinAMD64PackageInstall|ReleaseRuntimeLayout)$'
+export const HOST_TEST_PATTERN = '^TestQishui(BrowserLogin|Plugin(Runtime|PreviewReason|NetworkOnlyLogin|ZipInstall)|WindowsPackageInstall|DarwinAMD64PackageInstall|ReleaseRuntimeLayout)$'
 export const NATIVE_IPC_TESTS = [
   'TestAudioBridgeHTTP',
   'TestBridgeBoundsTTLAndClose',

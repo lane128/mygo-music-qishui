@@ -247,13 +247,22 @@ func grantedCandidates(raw json.RawMessage, id, quality string) (candidate, *can
 	}
 	model := object(modelRaw)
 	seconds, ok := rawNumber(model["video_duration"])
-	if !ok || seconds <= 0 || seconds > 86400 || math.Floor(seconds*1000+0.5)+2000 < duration || string(player["is_preview"]) == "true" || string(model["is_preview"]) == "true" {
+	if !ok || seconds <= 0 || seconds > 86400 {
 		return candidate{}, nil, errUnavailable
 	}
 	var list []json.RawMessage
 	if json.Unmarshal(model["video_list"], &list) != nil {
 		return candidate{}, nil, errUnavailable
 	}
+	// A short grant is the account's preview: play that segment when a source is
+	// offered, and keep the reason only when none of it can play.
+	modelType, typed := rawNumber(player["video_model_type"])
+	if !typed {
+		if v, e := strconv.ParseFloat(rawString(player["video_model_type"]), 64); e == nil {
+			modelType, typed = v, true
+		}
+	}
+	preview := math.Floor(seconds*1000+0.5)+2000 < duration || string(player["is_preview"]) == "true" || string(model["is_preview"]) == "true" || typed && modelType == 2
 	candidates := make([]candidate, 0, len(list))
 	for _, item := range list {
 		m := object(item)
@@ -290,6 +299,9 @@ func grantedCandidates(raw json.RawMessage, id, quality string) (candidate, *can
 		candidates = append(candidates, c)
 	}
 	if len(candidates) == 0 {
+		if preview {
+			return candidate{}, nil, errPreview
+		}
 		return candidate{}, nil, errUnavailable
 	}
 	sort.SliceStable(candidates, func(i, j int) bool {

@@ -22,9 +22,22 @@ const candidate = (codec = 'aac', quality = 'highest', auth = '') => ({ main_url
 const grant = (list = [candidate()], seconds = 180, trackId = id) => ({ track: { id: trackId, duration: 180000 }, track_player: { video_model: { video_duration: seconds, video_list: list } } })
 const response = (data, headers = {}) => ({ status: 200, headers, body: Readable.from([data]), publiclyVerified: true })
 
-// MyGO must refuse previews, foreign track grants and unsupported encrypted codecs before downloading.
-test('refuses previews and invalid grants before any media request', async () => {
-  for (const payload of [grant(undefined, 60), grant(undefined, 180, '2'), grant([], 180), { ...grant(), status_info: { code: 7 } }, grant([candidate('mp3', 'highest', 'auth')]), grant(undefined, 0)]) {
+// MyGO plays only the preview segment its account was granted, and refuses
+// invalid grants or previews without a usable source before downloading.
+test('plays an authorized preview and refuses invalid grants before any media request', async () => {
+  const previews = [grant(undefined, 60), { ...grant(), track_player: { video_model_type: 2, video_model: grant().track_player.video_model } }, { ...grant(), track_player: { ...grant().track_player, is_preview: true } }]
+  for (const payload of previews) {
+    let downloads = 0
+    const result = await resolvePlayback(session, { id }, { requestJSON: async () => payload, download: async () => { downloads++; return aac } })
+    assert.equal(result.type, 'm4a')
+    assert.equal(downloads, 1)
+  }
+  for (const payload of [grant([], 60), { ...grant([], 60), track_player: { video_model_type: 2, video_model: { video_duration: 60, video_list: [] } } }]) {
+    let downloads = 0
+    await assert.rejects(resolvePlayback(session, { id }, { requestJSON: async () => payload, download: async () => { downloads++; return aac } }), { kind: 'preview' })
+    assert.equal(downloads, 0)
+  }
+  for (const payload of [grant(undefined, 180, '2'), grant([], 180), { ...grant(), status_info: { code: 7 } }, grant([candidate('mp3', 'highest', 'auth')]), grant(undefined, 0)]) {
     let downloads = 0
     await assert.rejects(resolvePlayback(session, { id }, { requestJSON: async () => payload, download: async () => { downloads++; return aac } }), { kind: 'unavailable' })
     assert.equal(downloads, 0)

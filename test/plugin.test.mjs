@@ -222,9 +222,10 @@ test('resolves concurrent streams independently and bounds retained audio helper
   assert.equal(s.closed(), 5)
 })
 
-test('maps stream entitlement failures to unavailable', async () => {
-  const s = await sandbox([[{ ok: false, error: 'preview' }]], session)
-  await assert.rejects(s.api.stream({ id: '3' }), error => error.code === 'unavailable')
+test('preserves the preview message for the host and keeps other stream failures unavailable', async () => {
+  const s = await sandbox([[{ ok: false, error: 'preview' }], [{ ok: false, error: 'unavailable' }]], session)
+  await assert.rejects(s.api.stream({ id: '3' }), error => error.code !== 'unavailable' && error.message === '当前账号仅可试听。')
+  await assert.rejects(s.api.stream({ id: '4' }), { code: 'unavailable' })
   await s.api.signOut()
 })
 

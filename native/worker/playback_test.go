@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"crypto/tls"
@@ -147,10 +148,62 @@ func TestGrantedSelectionAndPreview(t *testing.T) {
 			t.Fatal("wrong granted quality selected")
 		}
 	}
-	for _, raw := range [][]byte{bytes.Replace(grant, []byte(`"video_duration":180`), []byte(`"video_duration":60`), 1), bytes.Replace(grant, []byte(`"id":"123"`), []byte(`"id":"124"`), 1), bytes.Replace(grant, []byte(`"video_duration":180`), []byte(`"is_preview":true,"video_duration":180`), 1), fixtureGrant(fixtureCandidate("mp3", "high", "auth")), []byte(`{"status_code":7}`)} {
+	for _, raw := range [][]byte{bytes.Replace(grant, []byte(`"id":"123"`), []byte(`"id":"124"`), 1), fixtureGrant(fixtureCandidate("mp3", "high", "auth")), []byte(`{"status_code":7}`)} {
 		if _, _, e := grantedCandidates(raw, "123", "high"); e != errUnavailable {
 			t.Fatal("invalid grant accepted")
 		}
+	}
+	// A preview with a usable source plays its granted segment; without one it
+	// keeps the preview reason, and other failures remain unavailable.
+	byDuration := bytes.Replace(grant, []byte(`"video_duration":180`), []byte(`"video_duration":60`), 1)
+	flagged := bytes.Replace(grant, []byte(`"video_duration":180`), []byte(`"is_preview":true,"video_duration":180`), 1)
+	typed := bytes.Replace(grant, []byte(`"track_player":{`), []byte(`"track_player":{"video_model_type":2,`), 1)
+	typedText := bytes.Replace(grant, []byte(`"track_player":{`), []byte(`"track_player":{"video_model_type":"2",`), 1)
+	for _, raw := range [][]byte{byDuration, flagged, typed, typedText} {
+		if _, _, e := grantedCandidates(raw, "123", "high"); e != nil {
+			t.Fatal("usable preview was refused")
+		}
+	}
+	for _, raw := range [][]byte{
+		bytes.Replace(fixtureGrant(), []byte(`"video_duration":180`), []byte(`"video_duration":60`), 1),
+		bytes.Replace(fixtureGrant(fixtureCandidate("mp3", "high", "auth")), []byte(`"video_duration":180`), []byte(`"video_duration":60`), 1),
+	} {
+		if _, _, e := grantedCandidates(raw, "123", "high"); e != errPreview {
+			t.Fatal("unplayable preview lost its reason")
+		}
+	}
+	// A malformed grant keeps its unavailable reason even when its duration is short.
+	malformed, _ := json.Marshal(map[string]any{"track": map[string]any{"id": "123", "duration": 180000}, "track_player": map[string]any{"video_model": map[string]any{"video_duration": 60, "video_list": map[string]any{}}}})
+	if _, _, e := grantedCandidates(malformed, "123", "high"); e != errUnavailable {
+		t.Fatal("malformed preview grant changed reason")
+	}
+	// The IPC frame carries the preview kind when no segment can play.
+	emptyPreview := bytes.Replace(fixtureGrant(), []byte(`"video_duration":180`), []byte(`"video_duration":60`), 1)
+	frame, _ := json.Marshal(map[string]any{"op": "music", "method": "stream", "session": map[string]any{"version": 1, "deviceID": "1234567890123456", "installID": "123456789012345"}, "params": map[string]any{"id": "123", "quality": "high", "grant": json.RawMessage(emptyPreview)}})
+	inReader, inWriter := io.Pipe()
+	outReader, outWriter := io.Pipe()
+	done := make(chan struct{})
+	go func() {
+		runIPC(context.Background(), inReader, outWriter, newWorker(""), time.Second)
+		_ = outWriter.Close()
+		close(done)
+	}()
+	if _, e := inWriter.Write(append(frame, '\n')); e != nil {
+		t.Fatal("IPC input failed")
+	}
+	scanner := bufio.NewScanner(outReader)
+	if !scanner.Scan() {
+		t.Fatal("worker sent no reply")
+	}
+	var reply response
+	if json.Unmarshal(scanner.Bytes(), &reply) != nil || reply.OK || reply.Error != "preview" {
+		t.Fatalf("worker IPC lost the preview reason: %+v", reply)
+	}
+	_ = inWriter.Close()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("worker ignored EOF")
 	}
 	// String encoded models preserve track IDs without float conversion.
 	var payload map[string]json.RawMessage

@@ -114,9 +114,11 @@ export function grantedCandidates(payload, id, quality) {
     const raw = payload.track_player?.video_model
     const model = typeof raw === 'string' ? parseJSON(raw) : raw
     if (!model || !Number.isFinite(model.video_duration) || model.video_duration <= 0 || model.video_duration > 86400 || !Array.isArray(model.video_list)) throw error('unavailable')
-    // MyGO has no preview contract. Refuse short grants before any media is fetched.
-    if (Math.round(model.video_duration * 1000) + 2000 < payload.track.duration ||
-        payload.track_player?.is_preview === true || model.is_preview === true) throw error('unavailable')
+    // MyGO has no preview contract. Play only the short segment the account was
+    // actually granted, and keep the preview reason when none can play.
+    const preview = Math.round(model.video_duration * 1000) + 2000 < payload.track.duration ||
+      payload.track_player?.is_preview === true || model.is_preview === true ||
+      Number(payload.track_player?.video_model_type) === 2
     const list = model.video_list.filter(item => {
       const meta = item?.video_meta, auth = item?.encrypt_info?.spade_a
       if (!meta || typeof meta.codec_type !== 'string' || !mediaURL(item.main_url)) return false
@@ -129,12 +131,15 @@ export function grantedCandidates(payload, id, quality) {
       if (meta.size != null && (!Number.isFinite(meta.size) || meta.size < 0 || meta.size > MAX_AUDIO_BYTES)) return false
       return meta.bitrate == null || Number.isFinite(meta.bitrate) && meta.bitrate >= 0
     }).sort((a, b) => rank(candidateQuality(a)) - rank(candidateQuality(b)) || (a.video_meta.bitrate || 0) - (b.video_meta.bitrate || 0))
-    if (!list.length) throw error('unavailable')
+    if (!list.length) throw error(preview ? 'preview' : 'unavailable')
     const selected = list.at(-1)
     // At most one format fallback, always from this exact grant, with its own auth.
     const fallback = list.filter(item => item.video_meta.codec_type.toLowerCase() === 'aac').at(-1)
     return { selected, fallback }
-  } catch { throw error('unavailable') }
+  } catch (cause) {
+    if (cause?.kind === 'preview') throw cause
+    throw error('unavailable')
+  }
 }
 
 function nativeFLAC(data) {
@@ -207,6 +212,6 @@ export async function resolvePlayback(session, { id, quality = 'high' }, deps = 
     if (signal.aborted) throw error('canceled')
     return result
   } catch (cause) {
-    throw error(signal.aborted ? 'canceled' : ['session', 'expired', 'rateLimit', 'verify', 'rejected', 'setup'].includes(cause?.kind) ? cause.kind : 'unavailable')
+    throw error(signal.aborted ? 'canceled' : ['session', 'expired', 'rateLimit', 'verify', 'rejected', 'setup', 'preview'].includes(cause?.kind) ? cause.kind : 'unavailable')
   }
 }

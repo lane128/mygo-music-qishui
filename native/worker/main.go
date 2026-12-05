@@ -26,12 +26,15 @@ func (e failure) Error() string { return string(e) }
 
 const (
 	errUnavailable failure = "unavailable"
+	errPreview     failure = "preview"
 	errSetup       failure = "setup"
 	errResponse    failure = "response"
 )
 
 func errorKind(err error) string {
 	switch err {
+	case errPreview:
+		return "preview"
 	case errSetup:
 		return "setup"
 	case failure("session"):

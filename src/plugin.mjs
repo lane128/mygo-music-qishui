@@ -91,9 +91,9 @@ function startHelper() {
           response: spec.method === "playlist" ? (spec.params?.id === "qishui:history" ? "暂时无法读取播放历史，请稍后重试。" : "暂时无法读取歌单内容，请稍后重试。") : "汽水接口返回异常，请稍后重试。",
           unsupported: "暂不支持此操作，目前可以搜索歌曲、浏览歌单和推荐。",
           unavailable: "当前账号无法播放这首歌曲，或获准的音频格式暂不支持。",
-          preview: "当前账号仅获准试听，请在汽水音乐官方 App 查看播放权限。",
+          preview: "当前账号仅可试听。",
         };
-        throw fail(frame.error === "setup" ? "setup" : frame.error === "session" ? "signIn" : ["unavailable", "preview"].includes(frame.error) ? "unavailable" : frame.error === "unsupported" ? "unsupported" : "",
+        throw fail(frame.error === "setup" ? "setup" : frame.error === "session" ? "signIn" : frame.error === "unavailable" ? "unavailable" : frame.error === "preview" ? "" : frame.error === "unsupported" ? "unsupported" : "",
           t(messages[frame.error] || "汽水登录失败，请重试。"));
       }
       return frame;

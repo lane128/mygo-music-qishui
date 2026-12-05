@@ -117,12 +117,14 @@ The plugin maps MyGo Music's three quality settings to Soda Music sources:
 
 After decryption, AAC-LC is passed directly to MyGo Music as M4A, while native FLAC is passed through unchanged. Playback no longer uses FFmpeg conversion. M4A does not imply lossless audio. When a lower-quality source is used, the plugin reports the actual source quality to the host.
 
-All settings exclude the `medium` source. Availability depends on your account's membership, region, and authorization from Soda Music. Playback is reported as unavailable when only a preview is authorized, no suitable source is available, or the format is unsupported. Selecting **Lossless** does not guarantee that every song has a lossless source.
+All settings exclude the `medium` source. Availability depends on your account's membership, region, and authorization from Soda Music. Selecting **Lossless** does not guarantee that every song has a lossless source.
+
+When your account only has a preview authorization, the plugin plays the preview segment Soda Music provides (usually 60 seconds). The player bar still shows the full track length, and the end of the preview is treated as the end of playback (the queue continues). Playback is reported as unavailable when no suitable source is available or the format is unsupported. Once a preview segment is cached, saved or cached copies are that segment only.
 
 ## Usage notes
 
 - **Lyrics and translations:** Only official content is displayed. Line-synced lyrics are used when reliable word timing is unavailable. Translations are not generated when none are provided.
-- **Unavailable tracks:** Songs with no playable source, or only a preview for the current account, are dimmed in lists; if playback is still unavailable, the plugin explains why.
+- **Unavailable tracks:** Songs with no playable source are dimmed in lists. Songs that only have a preview authorization can play the preview segment.
 - **Discovery radios:** A discovery card chosen from Home or Listening Modes continues with that card's theme, including after restoring a saved queue or fetching more songs.
 - **Playback history:** Records when a song starts playing, rather than total listening time. The list shows up to 1,000 songs, and cached results may take time to refresh when you return to the page.
 - **Comments and library edits:** These actions affect your actual Soda Music account. If posting or editing times out, refresh and check the result before trying again.

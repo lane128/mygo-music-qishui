@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/md5"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -72,6 +73,7 @@ func qishuiAuthFixture(t *testing.T) *atomic.Int32 {
 		}
 		var payload struct {
 			UserID       string   `json:"user_id"`
+			TrackID      string   `json:"track_id"`
 			PlaylistID   string   `json:"playlist_id"`
 			ArtistIDs    []string `json:"artist_ids"`
 			AlbumIDs     []string `json:"album_ids"`
@@ -162,7 +164,14 @@ func qishuiAuthFixture(t *testing.T) *atomic.Int32 {
 			}
 			body = `{"membership":{"is_membership":true,"membership_type":"svip"}}`
 		case "/luna/pc/track_v2":
-			body = `{"track":{"id":"91","duration":180000},"track_player":{"video_model":{"video_duration":180,"video_list":[]}}}`
+			// The preview fixture is the same authorized preview shape the official
+			// client receives at 60 seconds for a 180-second track. Resolution must
+			// stop before any media request, and the reason must reach the listener.
+			if payload.TrackID == "92" {
+				body = `{"track":{"id":"92","duration":180000},"track_player":{"video_model_type":2,"video_model":{"video_duration":60,"video_list":[{"main_url":"https://media.douyinvod.com/preview","video_meta":{"codec_type":"aac","quality":"higher","bitrate":128000},"encrypt_info":{"spade_a":"fixture"}}]}}}`
+			} else {
+				body = `{"track":{"id":"91","duration":180000},"track_player":{"video_model":{"video_duration":180,"video_list":[]}}}`
+			}
 		case "/luna/pc/me/playlist":
 			if r.Method == "POST" {
 				if payload.Name != "New fixture" {
@@ -716,6 +725,84 @@ func main(){
 	}
 	if a, err := again.Account(); err != nil || a != nil {
 		t.Fatalf("signed-out account: %v, %v", a, err)
+	}
+}
+
+// A preview-only grant must stop before media and reach the listener as a
+// preview reason, while other playback failures keep the unavailable error.
+func TestQishuiPluginPreviewReason(t *testing.T) {
+	root := os.Getenv("QISHUI_PLUGIN_DIR")
+	if root == "" {
+		t.Skip("QISHUI_PLUGIN_DIR is not set")
+	}
+	qishuiAuthFixture(t)
+	dir := t.TempDir()
+	for _, name := range []string{"plugin.json", "index.js"} {
+		b, err := os.ReadFile(filepath.Join(root, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), b, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The real sandbox signs and fetches the grant. Only the native worker is a
+	// fixture, answering the preview shape the real worker reports for a short grant.
+	fixture := `package main
+import("bufio";"encoding/json";"net/url";"os";"strings")
+func main(){
+ scanner:=bufio.NewScanner(os.Stdin); scanner.Buffer(make([]byte,4096),131072)
+ enc:=json.NewEncoder(os.Stdout)
+ for scanner.Scan(){
+  var spec struct{Op,Method string; Session map[string]json.RawMessage; Params struct{URL,DID,ID,Quality,HeaderLines string; Headers map[string]string; Grant struct{Track struct{ID string}}}}
+  if json.Unmarshal(scanner.Bytes(),&spec)!=nil || spec.Op!="music" || len(spec.Session)!=3 {os.Exit(1)}
+  if spec.Method=="sign"{
+   u,e:=url.Parse(spec.Params.URL)
+   if e!=nil || u.Scheme!="https" || u.Host!="api.qishui.com" || spec.Params.Headers["cookie"]!=strings.Join([]string{"sessionid","test-session-value"},"=") {os.Exit(1)}
+   enc.Encode(map[string]any{"ok":true,"result":map[string]string{"x-helios":"fixture-helios","x-medusa":"fixture-medusa"}})
+   continue
+  }
+  if spec.Method!="stream" || spec.Params.Grant.Track.ID!=spec.Params.ID {os.Exit(1)}
+  if spec.Params.ID=="92" { enc.Encode(map[string]any{"ok":false,"error":"preview"}); continue }
+  enc.Encode(map[string]any{"ok":false,"error":"unavailable"})
+ }
+}`
+	fixtureSource := filepath.Join(t.TempDir(), "fixture.go")
+	if err := os.WriteFile(fixtureSource, []byte(fixture), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(dir, "bin"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	executable := "qishui-helper-" + runtime.GOOS + "-" + runtime.GOARCH
+	if runtime.GOOS == "windows" {
+		executable += ".exe"
+	}
+	build := exec.Command("go", "build", "-trimpath", "-buildvcs=false", "-o", filepath.Join(dir, "bin", executable), fixtureSource)
+	build.Env = append(os.Environ(), "CGO_ENABLED=0")
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("native fixture build failed: %v, %s", err, out)
+	}
+	p, err := Load(dir, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(p.Close)
+	if err := p.Grant(true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.SignIn(); err != nil {
+		t.Fatal(err)
+	}
+	const preview = "当前账号仅可试听。"
+	if _, err := p.Stream("92", "high"); err == nil || errors.Is(err, music.ErrUnavailable) || err.Error() != preview {
+		t.Fatalf("preview reason did not reach the host: %v", err)
+	}
+	if _, err := p.Stream("91", "high"); !errors.Is(err, music.ErrUnavailable) {
+		t.Fatalf("other playback failure changed: %v", err)
+	}
+	if err := p.SignOut(); err != nil {
+		t.Fatal(err)
 	}
 }
 
